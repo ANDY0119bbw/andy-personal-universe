@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="js-pending">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Andy Personal Universe</title>
+  <meta name="description" content="Andy Personal Universe — 黑白艺术刊物与个人数字手账空间。" />
+  <meta name="theme-color" content="#000000" />
+  <style>
+    /* 首帧零闪烁黑幕保护：刷新或打开瞬间直接锁定在首页纯黑开场，绝不闪现 About */
+    html.js-pending, html.js-pending body,
+    html.intro-playing, html.intro-playing body { background: #000 !important; overflow: hidden !important; height: 100%; }
+    html.js-pending main, html.js-pending .nav, html.js-pending .tiger-frame, html.js-pending footer { opacity: 0 !important; visibility: hidden !important; }
+    html.intro-playing .intro { position: fixed; inset: 0; z-index: 220; background: #000; opacity: 1; }
+    html.intro-playing .intro.is-open { background: transparent; }
+  </style>
+  <script>
+    // 禁止浏览器刷新时自动恢复到 About 等下方滚动位置，确保每次刷新 0ms 直接从首页开场开始
+    (function () {
+      try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+      if (location.hash && location.hash !== '#admin') {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      }
+      var toTop = function () { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; };
+      toTop();
+      window.addEventListener('DOMContentLoaded', toTop);
+      window.addEventListener('pageshow', toTop);
+      window.addEventListener('beforeunload', toTop);
+      var d = document.documentElement;
+      d.classList.remove('js-pending');
+      d.classList.add('intro-playing');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.loli.net" />
+  <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
+  <link href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400&family=Noto+Serif+SC:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="assets/andy-3d-open.png" />
+  <link rel="preload" as="image" href="assets/andy-3d-closed.png" />
+  <link rel="preload" as="image" href="assets/andy-about.png" />
+  <link rel="preload" as="image" href="assets/tiger-left-white.png" />
+  <link rel="preload" as="image" href="assets/tiger-right-black.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- 定制人物同款弯月光标（白底黑勾线）+ 实时流体墨迹拖尾画布 -->
+  <canvas class="fluid-cursor-canvas" id="fluidCursorCanvas" aria-hidden="true"></canvas>
+  <div class="ink-cursor" id="inkCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="20" height="20" focusable="false">
+      <path d="M16.8 14.9A7.6 7.6 0 0 1 9.1 7.2c0-1.3.32-2.52.9-3.6A8.4 8.4 0 1 0 20.4 14c-1.08.58-2.3.9-3.6.9Z" fill="#ffffff" stroke="#0a0a0a" stroke-width="1.65" stroke-linejoin="round" />
+    </svg>
+  </div>
+
+  <!-- 点击顶部栏目时的轻柔「从左向右」淡进淡出翻页过渡层 -->
+  <div class="book-wipe" id="bookWipe" aria-hidden="true">
+    <div class="book-wipe__page"></div>
+  </div>
+
+  <!-- ============ OPENING — 第一版开场（纯黑 / 白线 / 书页上下翻开 / 无音效） ============ -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="book-cover">
+      <div class="leaf leaf--top leaf--endpaper"></div>
+      <div class="leaf leaf--top leaf--fly"></div>
+      <div class="leaf leaf--top leaf--outer"><span class="leaf__edge"></span></div>
+      <div class="leaf leaf--bottom leaf--endpaper"></div>
+      <div class="leaf leaf--bottom leaf--fly"></div>
+      <div class="leaf leaf--bottom leaf--outer"><span class="leaf__edge"></span></div>
+    </div>
+    <div class="seam">
+      <span class="seam__line seam__line--top"></span>
+      <span class="seam__line seam__line--bottom"></span>
+    </div>
+  </div>
+  <button class="glass-pill skip" id="skipBtn" type="button">Skip <span>跳过</span></button>
+
+  <!-- ============ 左右黑白双豹 3D 透明视差框架（白底左白右黑，黑底平滑动效互换为左黑右白） ============ -->
+  <div class="tiger-frame" id="tigerFrame" aria-hidden="true">
+    <div class="tiger-wing tiger-wing--left" id="tigerLeft">
+      <img class="tiger-img tiger-img--light" src="assets/tiger-left-white.png" alt="" draggable="false" />
+      <img class="tiger-img tiger-img--dark" src="assets/tiger-right-black.png" alt="" draggable="false" />
+    </div>
+    <div class="tiger-wing tiger-wing--right" id="tigerRight">
+      <img class="tiger-img tiger-img--light" src="assets/tiger-right-black.png" alt="" draggable="false" />
+      <img class="tiger-img tiger-img--dark" src="assets/tiger-left-white.png" alt="" draggable="false" />
+    </div>
+  </div>
+
+  <!-- ============ LIQUID GLASS 顶部悬浮导航（高通透液态玻璃，普通访客无管理按钮） ============ -->
+  <header class="nav" id="nav">
+    <a class="nav__logo" href="#top" aria-label="回到顶部">A<span>—</span>U</a>
+    <nav class="nav__links" aria-label="主导航">
+      <a href="#about">About</a>
+      <a href="#journey">My Journey</a>
+      <a href="#projects">Projects</a>
+      <a href="#thinking">Thinking</a>
+      <a href="#world">My World</a>
+      <a href="#contact">Contact</a>
+      <span class="nav__sep" aria-hidden="true"></span>
+      <a href="#english" class="nav__english">Daily English</a>
+    </nav>
+    <button class="nav__menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="mobileMenu">
+      <span></span><span></span><em>Index</em>
+    </button>
+  </header>
+
+  <div class="mobile-menu glass-dark" id="mobileMenu" aria-hidden="true">
+    <ol>
+      <li><a href="#top">Cover <em>封面</em></a></li>
+      <li><a href="#about">About <em>关于我</em></a></li>
+      <li><a href="#journey">My Journey <em>成长轨迹</em></a></li>
+      <li><a href="#projects">Projects <em>我的项目</em></a></li>
+      <li><a href="#thinking">Thinking <em>私人信件墙</em></a></li>
+      <li><a href="#world">My World <em>我的世界</em></a></li>
+      <li><a href="#contact">Contact <em>联系我</em></a></li>
+      <li class="mobile-menu__sep"><a href="#english">Daily English <em>英语便签墙</em></a></li>
+    </ol>
+  </div>
+
+  <!-- ============ 竖版连续浏览主体（保留第一版黑白对比板块节奏） ============ -->
+  <main id="main">
+
+    <!-- 00 COVER / 首页：巴黎黑白典籍构图（可 3D 旋转人物 + 逐字流动文案） -->
+    <section class="sec sec--paper hero" id="top">
+      <div class="hero__halo" aria-hidden="true"></div>
+      <span class="hero__corner hero__corner--tl" aria-hidden="true">ANDY — ARCHIVE</span>
+      <span class="hero__corner hero__corner--tr" aria-hidden="true">VOL. IV / 2026</span>
+
+      <div class="hero__inner">
+        <div class="hero__3d-wrap is-blurred" id="heroFigure" aria-label="Andy 3D 个人形象">
+          <div class="hero__3d-rotor" id="heroRotor">
+            <!-- 双帧预加载叠加：睁眼 1.84s + 闭眼 0.16s（每 2s 眨眼一次，零闪烁零抖动） -->
+            <img class="char-frame char-frame--open" src="assets/andy-3d-open.png" alt="Andy 3D 个人形象" draggable="false" />
+            <img class="char-frame char-frame--closed" src="assets/andy-3d-closed.png" alt="" draggable="false" aria-hidden="true" />
+          </div>
+          <span class="hero__shadow" id="heroShadow" aria-hidden="true"></span>
+        </div>
+
+        <!-- 网站主标题逐词渐入 -->
+        <div class="hero__copy">
+          <h1 class="hero__title" id="heroTitle">
+            <span class="t-word">Andy</span>
+            <span class="t-word t-word--italic">Personal</span>
+            <span class="t-word t-word--break">Universe</span>
+          </h1>
+          <div class="hero__scroll-wrap" id="heroScrollWrap">
+            <a class="hero__scroll" href="#about"><span>SCROLL TO UNFOLD</span><i></i></a>
+            <button class="admin-inline-btn" id="editHeroBtn" type="button" hidden>编辑封面文案</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 首页右下角：欢迎来到我的小世界 —— 弯月（逐字流动渐入） -->
+      <p class="hero__welcome hero__welcome--br" id="heroWelcome" aria-label="欢迎来到我的小世界"></p>
+
+      <div class="hero__foot-meta" aria-hidden="true">
+        <span>LUXURY MONOCHROME MONOGRAPH</span>
+      </div>
+    </section>
+
+    <!-- 01 ABOUT / 关于我（米白纸张板块） -->
+    <section class="sec sec--paper" id="about">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">01</span>
+              <div>
+                <span class="kicker">PORTRAIT &amp; PROFILE</span>
+                <h2>About</h2>
+                <p class="sec__sub">关于我</p>
+              </div>
+            </div>
+            <button class="admin-inline-btn" id="editAboutBtn" type="button" hidden>编辑 About</button>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <div class="about-layout" id="aboutContent" data-reveal="2"></div>
+      </div>
+    </section>
+
+    <!-- 02 MY JOURNEY / 五阶段成长时间线（保留第一版纯黑高对比艺术板块！） -->
+    <section class="sec sec--dark" id="journey">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">02</span>
+              <div>
+                <span class="kicker">FIVE CHAPTERS OF BECOMING</span>
+                <h2>My Journey</h2>
+                <p class="sec__sub">成长轨迹</p>
+              </div>
+            </div>
+            <button class="admin-inline-btn admin-inline-btn--light" id="editJourneyBtn" type="button" hidden>管理成长阶段</button>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <ol class="journey-timeline" id="journeyTimeline"></ol>
+
+        <div class="journey-finale" data-reveal="3">
+          <p class="journey-finale__en">Still Becoming.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 PROJECTS / 我的项目（局部保留横向 3D 书页切换效果！） -->
+    <section class="sec sec--paper" id="projects">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">03</span>
+              <div>
+                <span class="kicker">SELECTED WORKS · HORIZONTAL BOOK FLIP</span>
+                <h2>Projects</h2>
+                <p class="sec__sub">我的项目 · 点击上方标签可左右翻页切换</p>
+              </div>
+            </div>
+            <button class="admin-inline-btn" id="newProjectBtn" type="button" hidden>+ 新建项目</button>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <!-- 顶部项目横向书页切换标签条 -->
+        <div class="proj-tabs glass-pill" id="projTabs" data-reveal="2" role="tablist" aria-label="项目横向切换"></div>
+
+        <!-- 局部 3D 横向书页翻动舞台 -->
+        <div class="proj-book-stage" data-reveal="3">
+          <div class="proj-book-card glass" id="projBookCard"></div>
+          <div class="proj-book-nav" id="projBookNav">
+            <button class="glass-btn" id="projPrevBtn" type="button">← 上一个项目</button>
+            <span class="proj-book-index" id="projBookIndex">01 / 01</span>
+            <button class="glass-btn" id="projNextBtn" type="button">下一个项目 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 THINKING / 私人日记与信封收藏墙（米白静谧空间） -->
+    <section class="sec sec--paper-alt" id="thinking">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">04</span>
+              <div>
+                <span class="kicker">PRIVATE LETTERS &amp; ENVELOPE ARCHIVE</span>
+                <h2>Thinking</h2>
+                <p class="sec__sub">私人日记 · 信封收藏墙</p>
+              </div>
+            </div>
+            <div class="sec__head-ops" id="thinkingAdminOps" hidden>
+              <button class="glass-btn" id="thinkingDraftToggle" type="button" data-active="0">草稿箱</button>
+            </div>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <!-- 极简写作区（仅管理员可见，零多余问卷字段） -->
+        <section class="studio-desk glass" id="thinkingDesk" data-reveal="2" hidden>
+          <form id="letterForm">
+            <input type="hidden" name="id" />
+            <div class="desk-top">
+              <input class="desk-date" name="entry_date" type="date" aria-label="日记日期" />
+              <input class="desk-title" name="title" type="text" placeholder="写一个简短标题（可留空）..." />
+            </div>
+            <div class="desk-tools">
+              <button type="button" class="tool-chip" data-fmt="bold" data-target="letterBody"><strong>B</strong> 加粗</button>
+              <button type="button" class="tool-chip" data-fmt="h3" data-target="letterBody">H 小标题</button>
+              <label class="tool-chip">
+                + 插入图片
+                <input id="letterImgInput" type="file" accept="image/*" multiple hidden />
+              </label>
+              <span class="desk-status" id="letterStatus">默认私密保存 · 写完自动变成小信封</span>
+            </div>
+            <textarea class="desk-body" id="letterBody" name="body" rows="6" placeholder="安静地写下今天想留存的几句话，或一整段思考..."></textarea>
+            <div class="desk-thumbs" id="letterThumbs"></div>
+            <div class="desk-foot">
+              <div class="desk-switches">
+                <label class="switch"><input type="checkbox" name="is_public" /><span>公开展示（默认私密）</span></label>
+                <label class="switch"><input type="checkbox" name="is_draft" /><span>存为草稿</span></label>
+              </div>
+              <div class="desk-btns">
+                <button class="glass-btn" id="letterCancelBtn" type="button" hidden>取消编辑</button>
+                <button class="btn-ink" id="letterSaveBtn" type="submit">封存为信封</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- 私人信封收藏墙（横向叠放、可惯性滑动与左右切换） -->
+        <section class="wall-section">
+          <div class="wall-head wall-head--row">
+            <span class="kicker" id="envelopeCountLabel">ENVELOPE COLLECTION</span>
+            <div class="env-nav-ops">
+              <button class="glass-btn env-nav-btn" id="envPrevBtn" type="button" aria-label="向左滑动信封">←</button>
+              <button class="glass-btn env-nav-btn" id="envNextBtn" type="button" aria-label="向右滑动信封">→</button>
+            </div>
+          </div>
+          <div class="envelope-wall" id="envelopeWall" aria-live="polite">
+            <p class="quiet-empty">正在展开信封墙...</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- 05 MY WORLD / 我的世界（保留第一版深黑高对比板块） -->
+    <section class="sec sec--dark" id="world">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">05</span>
+              <div>
+                <span class="kicker">CURATED LIFE &amp; COLLECTIONS</span>
+                <h2>My World</h2>
+                <p class="sec__sub">我的世界 · 兴趣、书籍与生活收藏</p>
+              </div>
+            </div>
+            <button class="admin-inline-btn admin-inline-btn--light" id="addWorldBtn" type="button" hidden>+ 添加收藏礼盒</button>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <!-- 统一私人收藏礼盒模式（分类筛选 + 左右滑动 + 点击开盒放大） -->
+        <div class="world-toolbar">
+          <div class="filter-bar glass-dark" id="worldFilters">
+            <button class="pill is-active" data-cat="All" type="button">All</button>
+            <button class="pill" data-cat="Move" type="button">Move · 运动</button>
+            <button class="pill" data-cat="Read" type="button">Read · 阅读</button>
+            <button class="pill" data-cat="Wander" type="button">Wander · 探索</button>
+            <button class="pill" data-cat="Listen" type="button">Listen · 聆听</button>
+            <button class="pill" data-cat="Everyday" type="button">Everyday · 日常</button>
+          </div>
+          <div class="gift-vault__ops">
+            <button class="glass-btn gift-nav-btn" id="giftPrevBtn" type="button" aria-label="向左滑动礼盒">←</button>
+            <button class="glass-btn gift-nav-btn" id="giftNextBtn" type="button" aria-label="向右滑动礼盒">→</button>
+          </div>
+        </div>
+
+        <div class="gift-shelf" id="giftShelf" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 06 CONTACT / 联系我（米白纸张板块） -->
+    <section class="sec sec--paper" id="contact">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">06</span>
+              <div>
+                <span class="kicker">CORRESPONDENCE</span>
+                <h2>Contact</h2>
+                <p class="sec__sub">联系我 <span class="contact-note-tag">备注来意</span></p>
+              </div>
+            </div>
+            <button class="admin-inline-btn" id="editContactBtn" type="button" hidden>编辑联系方式</button>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <div class="contact-card" id="contactContent" data-reveal="2"></div>
+        <p class="contact-whisper" data-reveal="3">能认识您，我很开心。<span>·ᴗ·</span></p>
+      </div>
+    </section>
+
+    <!-- INDEPENDENT SPACE: DAILY ENGLISH / 英语学习便签墙 -->
+    <section class="sec sec--paper-alt" id="english">
+      <div class="sec__wrap">
+        <header class="sec__head" data-reveal="1">
+          <div class="sec__head-row">
+            <div class="sec__title-group">
+              <span class="sec__num" aria-hidden="true">07</span>
+              <div>
+                <span class="kicker">INDEPENDENT STUDIO PINBOARD</span>
+                <h2>Daily English</h2>
+                <p class="sec__sub">英语学习便签墙</p>
+              </div>
+            </div>
+            <div class="sec__head-ops">
+              <div class="date-filter-wrap" id="engDateWrap">
+                <button class="glass-btn date-filter-btn" id="engDateBtn" type="button" title="按日期筛选">
+                  <span id="engDateLabel"></span>
+                </button>
+                <input class="date-filter-native" id="engDateFilter" type="date" aria-label="按日期筛选便签" />
+              </div>
+              <button class="glass-btn" id="engResetDate" type="button">全部日期</button>
+              <button class="glass-btn" id="engDraftToggle" type="button" data-active="0" hidden>草稿</button>
+            </div>
+          </div>
+          <span class="snake-rule" data-line aria-hidden="true">
+            <svg viewBox="0 0 800 34" preserveAspectRatio="none">
+              <!-- 细长蜿蜒小蛇：左侧细尾 -> 清晰优雅的 S 形蛇身 -> 右侧精致蛇首与分叉蛇信 -->
+              <path class="snake-tail" d="M 2 17 C 24 17, 42 12, 66 14" />
+              <path class="snake-body" d="M 64 13.8 C 102 17, 128 27, 174 25 C 222 23, 246 8, 298 9 C 350 10, 376 26, 428 25 C 480 24, 506 8, 558 9 C 610 10, 636 25, 686 24 C 722 23, 744 16, 766 17" />
+              <path class="snake-head" d="M 764 17 C 769 12, 779 12.5, 786 17 C 779 21.5, 769 22, 764 17 Z" />
+              <circle class="snake-eye" cx="777.5" cy="15.4" r="1.15" />
+              <path class="snake-tongue" d="M 786 17 L 794 17 M 794 17 L 799 13.5 M 794 17 L 799 20.5" />
+            </svg>
+          </span>
+        </header>
+
+        <!-- 极简英语粘贴区（仅管理员可见） -->
+        <section class="studio-desk glass" id="englishDesk" data-reveal="2" hidden>
+          <form id="englishForm">
+            <input type="hidden" name="id" />
+            <div class="desk-top">
+              <input class="desk-date" name="note_date" type="date" aria-label="学习日期" />
+              <input class="desk-title" name="title" type="text" placeholder="文章主题或标题（可留空）..." />
+            </div>
+            <div class="desk-tools">
+              <button type="button" class="tool-chip" data-fmt="bold" data-target="englishBody"><strong>B</strong> 加粗</button>
+              <button type="button" class="tool-chip" data-fmt="h3" data-target="englishBody">H 小标题</button>
+              <button type="button" class="tool-chip" data-fmt="list" data-target="englishBody">• 列表</button>
+              <div class="tool-num-group">
+                <select class="tool-select tool-select--sm" id="engNumStyle" aria-label="选择编号样式">
+                  <option value="dot">1. 2. 3.</option>
+                  <option value="pad">01. 02. 03.</option>
+                  <option value="circle">① ② ③</option>
+                  <option value="paren">(1) (2) (3)</option>
+                </select>
+                <button type="button" class="tool-chip" data-fmt="num" data-target="englishBody">自选编号</button>
+              </div>
+              <label class="tool-chip">
+                + 插入图片
+                <input id="engImgInput" type="file" accept="image/*" hidden />
+              </label>
+              <input class="tool-order" name="sort_order" type="number" value="0" title="排序权重（越小越靠前）" placeholder="排序" />
+              <select class="tool-select" name="paper_style" aria-label="便签纸张质感">
+                <option value="0">米白棉纸便签</option>
+                <option value="1">极细格纹便签</option>
+                <option value="2">横线手账便签</option>
+                <option value="3">深墨反白便签</option>
+              </select>
+              <span class="desk-status" id="englishStatus">直接粘贴英文短文、中文翻译、词汇与句型分析</span>
+            </div>
+            <textarea class="desk-body desk-body--en" id="englishBody" name="content" rows="8" placeholder="直接粘贴完整内容（English Passage / Chinese Translation / Vocabulary / Useful Expressions / Sentence Analysis / Daily Review）..."></textarea>
+            <div class="desk-thumbs" id="engImgPreview"></div>
+            <div class="desk-foot">
+              <div class="desk-switches">
+                <label class="switch"><input type="checkbox" name="is_public" /><span>公开展示（默认私密）</span></label>
+                <label class="switch"><input type="checkbox" name="is_draft" /><span>存为草稿</span></label>
+              </div>
+              <div class="desk-btns">
+                <button class="glass-btn" id="englishCancelBtn" type="button" hidden>取消编辑</button>
+                <button class="btn-ink" id="englishSaveBtn" type="submit">贴到便签墙</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- 便签墙（支持左右按钮切换上一篇 / 下一篇 + 撕下便签放大阅读） -->
+        <section class="pinboard-wrap">
+          <div class="wall-head wall-head--row">
+            <span class="kicker" id="noteCountLabel">STUDY PINBOARD</span>
+            <div class="eng-pager" id="engPager">
+              <button class="glass-btn" id="engPrevBtn" type="button">← 上一篇</button>
+              <span class="eng-pager__idx" id="engPageIdx">00 / 00</span>
+              <button class="glass-btn" id="engNextBtn" type="button">下一篇 →</button>
+            </div>
+          </div>
+          <div class="pinboard-stage">
+            <div class="pinboard" id="englishWall" aria-live="polite">
+              <p class="quiet-empty">正在加载英语学习便签墙...</p>
+            </div>
+            <aside class="pinboard-whisper" aria-label="Daily English 寄语">
+              <span class="pinboard-whisper__rule" aria-hidden="true"></span>
+              <p class="pinboard-whisper__text">I hope you can understand me</p>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 极简页脚（连续轻点 © 2026 Andy 三次可隐蔽呼出管理员登录） -->
+  <footer class="foot" id="siteFoot">
+    <button class="foot__mark" id="secretAdminTap" type="button">© 2026 Andy</button>
+    <button class="foot__replay" id="replayIntroBtn" type="button">重播开场</button>
+  </footer>
+
+  <!-- 隐形管理员悬浮黑玻璃条（仅管理员登录后显示） -->
+  <div class="admin-dock glass-dark" id="adminDock" hidden>
+    <span class="admin-dock__tag">ADMIN MODE</span>
+    <button type="button" id="dockExportBtn">导出备份</button>
+    <button type="button" id="dockPassBtn">改密码</button>
+    <button type="button" id="dockLogoutBtn">退出</button>
+  </div>
+
+  <!-- 信封滑出并自动开封的过场动画舞台 -->
+  <div class="env-stage-overlay" id="envStageOverlay" aria-hidden="true">
+    <div class="env-stage-card" id="envStageCard">
+      <div class="env__flap"></div>
+      <div class="env__sheet"></div>
+      <span class="env__seal"><svg class="seal-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 14.9A7.6 7.6 0 0 1 9.1 7.2c0-1.3.32-2.52.9-3.6A8.4 8.4 0 1 0 20.4 14c-1.08.58-2.3.9-3.6.9Z" fill="#ffffff" stroke="#0a0a0a" stroke-width="1.65" stroke-linejoin="round"/></svg></span>
+      <div class="env__meta">
+        <span class="env__date" id="envStageDate"></span>
+        <span class="env__title" id="envStageTitle"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 礼盒开启过场舞台（My World 私人收藏礼盒） -->
+  <div class="gift-stage-overlay" id="giftStageOverlay" aria-hidden="true">
+    <div class="gift-stage-box" id="giftStageBox">
+      <div class="gift-box__lid"><span class="gift-box__ribbon-h"></span><span class="gift-box__seal"><svg class="seal-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 14.9A7.6 7.6 0 0 1 9.1 7.2c0-1.3.32-2.52.9-3.6A8.4 8.4 0 1 0 20.4 14c-1.08.58-2.3.9-3.6.9Z" fill="#ffffff" stroke="#0a0a0a" stroke-width="1.65" stroke-linejoin="round"/></svg></span></div>
+      <div class="gift-box__body">
+        <span class="gift-box__ribbon-v"></span>
+        <span class="gift-box__tag" id="giftStageTag"></span>
+        <strong class="gift-box__name" id="giftStageName"></strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 撕下便签过场舞台（Daily English 撕下并移至面前放大） -->
+  <div class="note-tear-overlay" id="noteTearOverlay" aria-hidden="true">
+    <div class="note-tear-card" id="noteTearCard">
+      <span class="note-tear__tape"></span>
+      <span class="note__date" id="noteTearDate"></span>
+      <h4 class="note__title" id="noteTearTitle"></h4>
+      <p class="note__excerpt" id="noteTearExcerpt"></p>
+    </div>
+  </div>
+
+  <!-- 礼盒展开阅读弹窗 -->
+  <div class="modal" id="giftModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="私人收藏详情">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--paper glass">
+      <div class="modal__head">
+        <div>
+          <span class="kicker" id="gmTag">COLLECTION</span>
+          <h3 id="gmName">私人收藏</h3>
+        </div>
+        <div class="modal__ops">
+          <button class="glass-btn" id="gmEditBtn" type="button" hidden>编辑</button>
+          <button class="glass-btn" id="gmDelBtn" type="button" hidden>删除</button>
+          <button class="modal__close" type="button" data-close aria-label="合上礼盒">×</button>
+        </div>
+      </div>
+      <div class="modal__body" id="gmBody"></div>
+    </div>
+  </div>
+
+  <!-- ============ LIQUID GLASS MODALS ============ -->
+  <div class="modal" id="letterModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="信件阅读">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--paper glass">
+      <div class="modal__head">
+        <div>
+          <span class="kicker" id="lmDate">LETTER</span>
+          <h3 id="lmTitle">无题信件</h3>
+        </div>
+        <div class="modal__ops">
+          <button class="glass-btn" id="lmEditBtn" type="button" hidden>编辑</button>
+          <button class="glass-btn" id="lmDelBtn" type="button" hidden>删除</button>
+          <button class="modal__close" type="button" data-close aria-label="合上信封">×</button>
+        </div>
+      </div>
+      <div class="modal__body letter-reader" id="lmBody"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="noteModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="英语便签阅读">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--wide glass">
+      <div class="modal__head">
+        <div>
+          <span class="kicker" id="nmDate">DAILY ENGLISH</span>
+          <h3 id="nmTitle">英语学习便签</h3>
+        </div>
+        <div class="modal__ops">
+          <button class="glass-btn" id="nmPrevBtn" type="button" title="上一篇">←</button>
+          <button class="glass-btn" id="nmNextBtn" type="button" title="下一篇">→</button>
+          <button class="glass-btn" id="nmEditBtn" type="button" hidden>编辑</button>
+          <button class="glass-btn" id="nmDelBtn" type="button" hidden>删除</button>
+          <button class="modal__close" type="button" data-close aria-label="返回便签墙">×</button>
+        </div>
+      </div>
+      <div class="modal__body note-reader" id="nmBody"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="cmsModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="内容编辑">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--wide glass">
+      <div class="modal__head">
+        <h3 id="cmsTitle">编辑内容</h3>
+        <button class="modal__close" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal__body" id="cmsBody"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="authModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="管理员验证">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel glass">
+      <div class="modal__head">
+        <h3 id="authHeading">管理者验证</h3>
+        <button class="modal__close" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <form class="modal__body" id="loginForm">
+        <p class="modal__hint">验证后可直接在页面中编辑全部内容、书写私密信封日记与英语便签，并导出全站备份。</p>
+        <label class="field-lbl">管理密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入管理密码" /></label>
+        <p class="form-err" id="loginErr"></p>
+        <div class="form-actions">
+          <button class="glass-btn" type="button" data-close>取消</button>
+          <button class="btn-ink" type="submit">进入管理者模式</button>
+        </div>
+      </form>
+      <form class="modal__body" id="passForm" hidden>
+        <label class="field-lbl">当前密码<input name="currentPassword" type="password" required /></label>
+        <label class="field-lbl">新密码（至少 6 位）<input name="newPassword" type="password" minlength="6" required /></label>
+        <p class="form-err" id="passErr"></p>
+        <div class="form-actions">
+          <button class="glass-btn" type="button" data-close>取消</button>
+          <button class="btn-ink" type="submit">保存新密码</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="wechatModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="微信二维码">
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel glass">
+      <div class="modal__head">
+        <h3>WeChat · 微信</h3>
+        <button class="modal__close" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal__body wechat-body" id="wechatBody"></div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="大图预览">
+    <button class="lightbox__close glass-pill" id="lbClose" type="button">× 关闭</button>
+    <figure class="lightbox__figure">
+      <img id="lbImg" src="" alt="" />
+      <figcaption class="glass-pill" id="lbCap"></figcaption>
+    </figure>
+  </div>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
